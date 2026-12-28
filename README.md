@@ -1,3 +1,5 @@
+> **Internal review mode:** Automatic live YouTube/Instagram publishing is held in this development branch. Mock upload remains available. You can prepare a local, owner-reviewed exact-file/caption/destination packet with `python scripts/review_export.py VIDEO.mp4 PRIVATE_REVIEW_DIR --destination instagram:ACCOUNT --caption-file CAPTION.txt --expected-video-sha256 VIDEO_HASH --expected-caption-sha256 CAPTION_HASH --reviewed`. Calculate SHA-256 for the reviewed exact video and UTF-8 caption (use LF line endings). Inspect the render, rights, captions and privacy first, then post manually only after approval. Changing the video or caption requires a new review. Do not commit review packets.
+
 # AI Shorts Factory 🎬⚡
 
 [![Live Web App](https://img.shields.io/badge/Live%20Mobile%20App-Vercel-black?style=for-the-badge&logo=vercel)](https://shorts-factory-olive.vercel.app)

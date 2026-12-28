@@ -137,6 +137,7 @@ def test_stale_session_recovered(monkeypatch, tmp_path):
 
 def test_recovered_client_used_for_upload(monkeypatch, tmp_path):
     """After session recovery, the upload runs on the fresh client, never the stale one."""
+    monkeypatch.setattr(ig, "live_upload_allowed", lambda: True)
     video = tmp_path / "clip.mp4"
     video.write_bytes(b"0")
     session = tmp_path / "instagram_session.json"

@@ -33,6 +33,11 @@ except ImportError:
         def redact(text: str) -> str:
             return text
 
+try:
+    from scripts.review_export import live_upload_allowed
+except ImportError:
+    from review_export import live_upload_allowed
+
 logger = logging.getLogger("uploader")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -94,6 +99,9 @@ def upload_to_youtube(
             "status": "FAILED",
             "error": "YouTube credentials are not set (YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN). Set SHORTS_MOCK=1 for a dry run.",
         }
+
+    if not live_upload_allowed():
+        return {"status": "FAILED", "error": "Automated publishing is on hold. Use the reviewed manual export; mock mode remains available."}
 
     try:
         from google.oauth2.credentials import Credentials

@@ -40,6 +40,11 @@ except ImportError:
             return text
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format='%(asctime)s - %(levelname)s - %(message)s')
+try:
+    from scripts.review_export import live_upload_allowed
+except ImportError:
+    from review_export import live_upload_allowed
+
 logger = logging.getLogger("instagram_uploader")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -214,6 +219,9 @@ def upload_to_instagram(
                       "Add them to .env and run `python scripts/shortsctl.py connect --platform instagram`. "
                       "Set SHORTS_MOCK=1 for a dry run."),
         }
+
+    if not live_upload_allowed():
+        return {"status": "FAILED", "error": "Automated publishing is on hold. Use the reviewed manual export; mock mode remains available."}
 
     thumb_path = None
     created_thumb = False
