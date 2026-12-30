@@ -11,6 +11,7 @@ from scripts import voiceover  # noqa: E402
 @pytest.fixture(autouse=True)
 def _disable_macos_say_by_default(monkeypatch):
     """By default in unit tests, mock say as absent so tests don't invoke real macOS say."""
+    monkeypatch.setenv("SHORTS_MOCK", "0")  # all provider paths below are mocked
     orig_which = voiceover.shutil.which
 
     def fake_which(cmd, *args, **kwargs):
@@ -283,3 +284,11 @@ def test_make_voiceover_adapts_to_category(monkeypatch, tmp_path):
     assert res["voice_name"] in ("en-US-ChristopherNeural", "en-US-EricNeural", "en-GB-RyanNeural")
     assert recorded_calls[0]["rate"] == "-3%"
 
+
+def test_offline_mock_voice_does_not_invoke_speech_provider(monkeypatch, tmp_path):
+    monkeypatch.setenv("SHORTS_MOCK", "1")
+    monkeypatch.setattr(voiceover, "_edge", lambda *a, **k: pytest.fail("network speech called"))
+    result = voiceover.make_voiceover(["Synthetic local example"], str(tmp_path))
+    assert result["voice"] == "mock-silence"
+    assert os.path.isfile(result["file"])
+    assert len(result["words"]) == 3

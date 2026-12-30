@@ -241,6 +241,22 @@ def make_voiceover(lines: list, out_dir: str, category: str = None, topic: str =
     os.makedirs(out_dir, exist_ok=True)
     wav = os.path.join(out_dir, "voiceover.wav")
 
+    if os.getenv("SHORTS_MOCK") == "1":
+        # Synthetic silence and approximate word timings for offline workflow tests.
+        import wave
+        tokens = text.split()
+        step = 0.35
+        duration = min(60.0, max(1.0, len(tokens) * step))
+        step = duration / len(tokens)
+        with wave.open(wav, "wb") as stream:
+            stream.setnchannels(1)
+            stream.setsampwidth(2)
+            stream.setframerate(16000)
+            stream.writeframes(b"\x00" * int(duration * 16000) * 2)
+        return {"status": "SUCCESS", "voice": "mock-silence", "file": wav,
+                "words": [{"word": word, "start": i*step, "end": (i+1)*step}
+                          for i, word in enumerate(tokens)], "text": text}
+
     # 1. Primary: edge-tts with adaptive human voice selection, subtle rate pacing, retry & rotation.
     attempts_per_voice = _bounded_int_env("EDGE_TTS_ATTEMPTS", 2, 1, 10)
     base_backoff = _bounded_float_env("EDGE_TTS_BACKOFF_SECONDS", 2.0, 0.0, 60.0)

@@ -317,6 +317,8 @@ def generate_scene_prompts(topic: str, category: str, n_scenes: int = 4) -> list
 
 def download_pollinations_image(prompt: str, out_path: str) -> bool:
     """Downloads a free 1080x1920 AI image from Pollinations with multi-model fallback."""
+    if mock_mode():
+        return False
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     seed = random.randint(100000, 9999999)
     encoded = urllib.parse.quote(prompt)
@@ -357,6 +359,15 @@ def collect_scenes(topic: str, total_duration_sec: float, out_dir: str,
     total_frames = int(total_duration_sec * fps)
     frames_per_scene = total_frames // n_scenes
     remainder_frames = total_frames - (frames_per_scene * n_scenes)
+
+    if mock_mode():
+        # Mock mode must never send prompts or download media from a provider.
+        sample = os.getenv("SHORTS_SAMPLE_VIDEO") or os.path.join(ROOT, "tests", "sample.mp4")
+        if not os.path.isfile(sample):
+            return []
+        return [{"type": "video", "src": sample,
+                 "durationInFrames": frames_per_scene + (remainder_frames if i == n_scenes - 1 else 0)}
+                for i in range(n_scenes)]
 
     if callable(on_progress):
         on_progress("scenes", "running", f"Mode: {info['visual_mode']}, Category: {info['category']}")

@@ -15,7 +15,7 @@ class ReviewTests(unittest.TestCase):
             output=root/"review"
             with self.assertRaises(ValueError):
                 prepare_review_export(video, output, destination="instagram:fixture", caption="Example")
-            approved={"expected_video_sha256":file_digest(video), "expected_caption_sha256":hashlib.sha256(b"Example").hexdigest()}
+            approved={"expected_video_sha256":file_digest(video), "expected_caption_sha256":hashlib.sha256(b"Example").hexdigest(), "expected_destination_sha256":hashlib.sha256(b"instagram:fixture").hexdigest()}
             with self.assertRaises(ValueError):
                 prepare_review_export(video, output, destination="instagram:fixture", caption="Changed", reviewed=True, **approved)
             with self.assertRaises(ValueError):
@@ -25,8 +25,29 @@ class ReviewTests(unittest.TestCase):
             record=json.loads((output/"review.json").read_text())
             self.assertEqual(record["status"],"reviewed_manual_export_not_posted")
             self.assertEqual(record["destination"],"instagram:fixture")
+            self.assertEqual(expected, prepare_review_export(video, output, destination="instagram:fixture", caption="Example", reviewed=True, **approved))
+            with self.assertRaises(ValueError):
+                prepare_review_export(video, root/"different", destination="youtube:other", caption="Example", reviewed=True, **approved)
+            (output/"caption.txt").write_text("tampered")
             with self.assertRaises(ValueError):
                 prepare_review_export(video, output, destination="instagram:fixture", caption="Example", reviewed=True, **approved)
+
+    def test_interrupted_export_recovers(self):
+        with tempfile.TemporaryDirectory() as work:
+            root=Path(work)
+            video=root/"sample.mp4"
+            video.write_bytes(b"synthetic fixture")
+            output=root/"review"
+            approved=dict(destination="youtube:fixture", caption="Example", reviewed=True,
+                          expected_video_sha256=file_digest(video),
+                          expected_caption_sha256=hashlib.sha256(b"Example").hexdigest(),
+                          expected_destination_sha256=hashlib.sha256(b"youtube:fixture").hexdigest())
+            with patch("scripts.review_export.shutil.copyfile", side_effect=OSError("interrupted")):
+                with self.assertRaises(OSError):
+                    prepare_review_export(video, output, **approved)
+            self.assertFalse(output.exists())
+            prepare_review_export(video, output, **approved)
+            self.assertTrue((output/"review.json").is_file())
 
     def test_live_upload_is_held(self):
         self.assertFalse(live_upload_allowed())

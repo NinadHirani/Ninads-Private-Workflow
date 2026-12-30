@@ -3,6 +3,8 @@ import sys
 import shutil
 import tempfile
 import subprocess
+import socket
+import ipaddress
 
 import pytest
 
@@ -24,6 +26,42 @@ def clean_env(monkeypatch):
     for key in ("PEXELS_API_KEY", "PIXABAY_API_KEY", "YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("SHORTS_MOCK", "1")
+    for key in ("IG_USERNAME", "IG_PASSWORD", "GEMINI_API_KEY", "OPENAI_API_KEY"):
+        monkeypatch.delenv(key, raising=False)
+
+    # Defense in depth: fixtures or mocks must not resolve or connect to an
+    # external host, even if an older integration forgets its mock-mode gate.
+    original_dns = socket.getaddrinfo
+    original_connect = socket.socket.connect
+    original_connect_ex = socket.socket.connect_ex
+    def loopback(host):
+        if host in (None, "", "localhost"):
+            return True
+        try:
+            return ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            return False
+    def guard_dns(host, *args, **kwargs):
+        if not loopback(host):
+            raise AssertionError("External DNS forbidden in tests")
+        return original_dns(host, *args, **kwargs)
+    def guard_connect(original):
+        def connect(sock, address):
+            if isinstance(address, tuple) and not loopback(address[0]):
+                raise AssertionError("External socket forbidden in tests")
+            return original(sock, address)
+        return connect
+    monkeypatch.setattr(socket, "getaddrinfo", guard_dns)
+    monkeypatch.setattr(socket.socket, "connect", guard_connect(original_connect))
+    monkeypatch.setattr(socket.socket, "connect_ex", guard_connect(original_connect_ex))
+    original_popen = subprocess.Popen
+    def guarded_popen(args, *a, **kw):
+        command = [str(part) for part in args] if isinstance(args, (list, tuple)) else [str(args)]
+        if any(part in ("edge_tts", "curl", "wget", "npx") or part.startswith(("http://", "https://")) 
+               for part in command):
+            raise AssertionError("External subprocess forbidden in tests")
+        return original_popen(args, *a, **kw)
+    monkeypatch.setattr(subprocess, "Popen", guarded_popen)
 
 
 @pytest.fixture(scope="session")

@@ -82,6 +82,7 @@ def test_no_logger_exception_calls():
 def test_voiceover_failure_logs_redacted(caplog, monkeypatch, tmp_path):
     import scripts.voiceover as vo
 
+    monkeypatch.setenv("SHORTS_MOCK", "0")
     monkeypatch.setenv("EDGE_TTS_TEST_SECRET_TOKEN", "supersecretvalue99")
     monkeypatch.setattr(vo, "VOICES_FALLBACK", ["test-voice"])
     monkeypatch.setattr(vo, "_piper_available", lambda: False)
