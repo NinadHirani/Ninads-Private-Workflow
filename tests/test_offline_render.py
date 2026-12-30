@@ -25,11 +25,13 @@ def test_offline_portrait_caption_mask_and_exact_packet(tmp_path, size):
     render(source,target,duration=2,captions=[dict(start=.5,end=1.5,text="Local test")], masks=[[0,0,200,200]])
     assert _pixel(target, .3, 50, 50) < 25
     assert _pixel(target, .3, 500, 500) > 180
-    # The caption's dark background changes the center below its baseline
-    # only during its requested interval. Inspect an actual decoded frame.
-    assert _pixel(target,.2,540,1540) > 180
-    assert _pixel(target,1.0,540,1540) < 180
-    assert _pixel(target,1.8,540,1540) > 180
+    # Sample the strip away from glyphs; verify white caption glyphs separately.
+    assert _pixel(target,.2,100,1540) > 180
+    assert _pixel(target,1.0,100,1540) < 180
+    assert _pixel(target,1.8,100,1540) > 180
+    frame = subprocess.check_output(["ffmpeg", "-v", "error", "-ss", "1", "-i", str(target),
+        "-vf", "crop=900:160:90:1520,format=rgb24", "-frames:v", "1", "-f", "rawvideo", "-"])
+    assert sum(min(frame[i:i+3]) > 220 for i in range(0,len(frame),3)) > 100
     with pytest.raises(ValueError):
         render(source,target,duration=2)
     record=dict(destination="instagram:fixture",caption="Original synthetic clip",reviewed=True,

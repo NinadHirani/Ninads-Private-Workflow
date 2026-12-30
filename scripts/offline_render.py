@@ -44,9 +44,11 @@ def render(source, output, *, duration, captions=(), masks=()):
                 raise ValueError("Use up to three caption lines of at most 40 characters each")
             last_end = end
             (root / f"cap{index}.txt").write_text(text, encoding="utf-8")
+            # A fixed caption strip is independent of the host's fallback font metrics.
+            enabled = f"enable='gte(t,{start})*lt(t,{end})'"
+            filters.append(f"drawbox=x=0:y=1510:w=1080:h=200:color=black@0.8:t=fill:{enabled}")
             filters.append(f"drawtext=textfile=cap{index}.txt:expansion=none:fontcolor=white:fontsize=40:"
-                           f"box=1:boxcolor=black@0.8:boxborderw=14:x=(w-tw)/2:y=h*0.80:"
-                           f"enable='gte(t,{start})*lt(t,{end})'")
+                           f"x=(w-tw)/2:y=1536:{enabled}")
         staged = root / "render.mp4"
         args = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin",
                 "-protocol_whitelist", "file", "-f", "mov", "-i", str(source),
